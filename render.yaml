@@ -1,11 +1,11 @@
 # One-click Render Blueprint: web service (API + dispatch worker in one process) + Postgres + Redis.
-# Use at least the "starter" plan for the web service during evaluation: free instances sleep
-# after 15 minutes idle, and a 50 s cold start would break the evaluators' timing.
+# Free plans so it deploys without a card. Free web instances sleep after 15 min idle (~50 s cold
+# start) and free Postgres expires after 30 days: switch to "starter" / "basic-256mb" for always-on.
 services:
   - type: web
-    name: tomato-dispatch
+    name: tomato-dispatch-api
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /ready
     envVars:
       - key: NODE_ENV
@@ -40,13 +40,13 @@ services:
 
   - type: keyvalue
     name: tomato-redis
-    plan: starter
+    plan: free
     # BullMQ requires noeviction: an evicted job key is a lost dispatch.
     maxmemoryPolicy: noeviction
     ipAllowList: []
 
 databases:
   - name: tomato-db
-    plan: basic-256mb
+    plan: free
     databaseName: tomato
     user: tomato

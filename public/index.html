@@ -34,7 +34,7 @@
     <input id="email" type="email" placeholder="admin email" value="admin@tomato.dev" autocomplete="username">
     <input id="password" type="password" placeholder="password" autocomplete="current-password">
     <button>Open live map</button>
-    <div class="muted">Or open <code>/?order=&lt;id&gt;&amp;token=&lt;customer jwt&gt;</code> to track one order. API docs: <a href="/docs">/docs</a></div>
+    <div class="muted">Or open <code>/?order=&lt;id&gt;&amp;token=&lt;customer jwt&gt;</code> to track one order. API docs: <a id="docsLink" href="/docs">/docs</a></div>
   </form>
   <div class="stats" id="stats" hidden>
     <div class="stat"><span class="muted">online riders</span><b id="sOnline">0</b></div>
@@ -49,7 +49,11 @@
 </aside>
 <div id="map"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="config.js"></script>
 <script>
+// Empty when the backend serves this page; the backend's URL when hosted separately (Vercel).
+const API = (window.TOMATO_API_BASE || '').replace(/\/$/, '');
+if (API) document.getElementById('docsLink').href = API + '/docs';
 const $ = (id) => document.getElementById(id);
 const map = L.map('map').setView([12.9716, 77.5946], 13);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
@@ -59,7 +63,7 @@ const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v
 function opsMode(token) {
   $('login').hidden = true; $('stats').hidden = false; $('legend').hidden = false;
   const riders = new Map(); const pickups = L.layerGroup().addTo(map); let fitted = false;
-  const es = new EventSource('/api/ops/live?access_token=' + encodeURIComponent(token));
+  const es = new EventSource(API + '/api/ops/live?access_token=' + encodeURIComponent(token));
   es.addEventListener('riders', (e) => {
     const d = JSON.parse(e.data); const seen = new Set();
     for (const r of d.riders) {
@@ -91,7 +95,7 @@ function trackMode(orderId, token) {
     $('tEta').textContent = eta.minutes + ' min';
     $('tDetail').textContent = `${eta.stage.replace(/_/g, ' ')} · arrives ${new Date(eta.at).toLocaleTimeString()}${eta.late_by_seconds > 60 ? ' · running ' + Math.round(eta.late_by_seconds / 60) + ' min late' : ''}`;
   };
-  const es = new EventSource(`/api/orders/${orderId}/track?access_token=${encodeURIComponent(token)}`);
+  const es = new EventSource(`${API}/api/orders/${orderId}/track?access_token=${encodeURIComponent(token)}`);
   es.addEventListener('snapshot', (e) => {
     const s = JSON.parse(e.data);
     L.circleMarker([s.pickup.lat, s.pickup.lng], icon('#2563eb')).bindTooltip('restaurant').addTo(map);
@@ -115,7 +119,7 @@ if (q.get('order') && q.get('token')) trackMode(q.get('order'), q.get('token'));
 else if (q.get('token')) opsMode(q.get('token'));
 $('login').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: $('email').value, password: $('password').value }) });
+  const r = await fetch(API + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: $('email').value, password: $('password').value }) });
   const b = await r.json();
   if (!r.ok) return log(b.error?.message || 'login failed');
   if (b.user.role !== 'admin') return log('the live map needs an admin account');
