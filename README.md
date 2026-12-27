@@ -1,5 +1,12 @@
 # Tomato Dispatch
 
+[![CI](https://github.com/ajatshatrusingh23/Tomato-Live-order-dispatch-and-live-tracking-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/ajatshatrusingh23/Tomato-Live-order-dispatch-and-live-tracking-backend/actions/workflows/ci.yml)
+![Node](https://img.shields.io/badge/node-24-339933?logo=node.js&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
+
 Backend for a food-delivery platform doing 50,000 orders a day in one city: when food is ready, the nearest free rider gets an offer within a second; no order ever goes to two riders, no rider ever carries more than their capacity, and customers watch the rider move live with an ETA that updates.
 
 **Stack:** Node 24 · TypeScript · Fastify · PostgreSQL 16 · Redis 7 (GEO, presence, pub/sub, BullMQ) · Server-Sent Events · Claude (tool use) for support.
@@ -302,3 +309,7 @@ Use an always-on instance during evaluation: free tiers that sleep add a ~50 s c
 - Batching considers riders' current orders at offer time; it doesn't hold an order back to wait for a batch partner.
 - Surge zones are a fixed ~5 km grid; H3 cells would be the production choice.
 - The Claude support path is covered by tests against a scripted fake of the Messages API. With a real key it runs the same loop.
+
+## License
+
+[MIT](LICENSE)
