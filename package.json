@@ -1,0 +1,43 @@
+{
+  "name": "tomato-dispatch",
+  "version": "1.0.0",
+  "description": "Food delivery dispatch backend: order state machine, Redis GEO rider locations, queue-driven dispatch with race-safe offers, SSE live tracking, signed payment webhooks and grounded AI support.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "migrate": "tsx src/infra/migrate.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "simulate": "tsx scripts/simulate.ts",
+    "sign-webhook": "tsx scripts/sign-webhook.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/static": "^11.0.0",
+    "@fastify/swagger": "^9.10.0",
+    "@fastify/swagger-ui": "^6.1.5",
+    "@fastify/type-provider-typebox": "^6.3.1",
+    "bullmq": "^6.9.2",
+    "fastify": "^5.12.10",
+    "ioredis": "^6.2.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "typebox": "^1.4.12"
+  },
+  "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

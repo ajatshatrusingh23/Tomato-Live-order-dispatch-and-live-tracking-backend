@@ -1,0 +1,86 @@
+{
+  "base": "http://localhost:3000",
+  "config": {
+    "riders": 100,
+    "orders": 300,
+    "restaurants": 20,
+    "customers": 150,
+    "duration_s": 120,
+    "ping_ms": 5000,
+    "capacity": 2,
+    "ignore_rate": 0.08,
+    "decline_rate": 0.05
+  },
+  "wall_clock_s": 317,
+  "orders": {
+    "created": 300,
+    "by_status": {
+      "DELIVERED": 300
+    }
+  },
+  "safety": {
+    "double_assignments_client_view": 0,
+    "client_capacity_violations": 0,
+    "idempotency_violations": 0,
+    "server_integrity_ok": true,
+    "server_integrity_violations": {
+      "orders_with_multiple_accepted_offers": 0,
+      "orders_with_multiple_pending_offers": 0,
+      "rider_mismatch": 0,
+      "assigned_without_accepted_offer": 0,
+      "rider_active_count_drift": 0,
+      "rider_reserved_count_drift": 0,
+      "rider_over_capacity_now": 0,
+      "rider_over_capacity_ever": 0,
+      "picked_up_without_rider": 0,
+      "accepted_without_payment": 0,
+      "duplicate_idempotency_keys": 0
+    }
+  },
+  "races_injected": {
+    "accept_requests_sent": 607,
+    "accept_wins": 300,
+    "accept_idempotent_repeats": 307,
+    "accept_rejected_409": 0,
+    "steal_attempts": 623,
+    "steal_rejected_404": 623,
+    "idempotent_order_retries": 60,
+    "offers_ignored_to_force_timeout": 15,
+    "offers_declined": 18
+  },
+  "latency_s": {
+    "ready_to_assigned_p50": 1.456,
+    "ready_to_assigned_p95": 30.618,
+    "order_to_delivered_p50": 77.219,
+    "server_ready_to_first_offer_p50": 0.012,
+    "server_ready_to_first_offer_p95": 2.14
+  },
+  "realtime": {
+    "sse_events_received": 228,
+    "ping_to_sse_ms_p50": 5,
+    "ping_to_sse_ms_p95": 9
+  },
+  "pings_sent": 6245,
+  "http": {
+    "POST /api/eval/actors 201": 1,
+    "POST /api/riders/:id/location 200": 6245,
+    "POST /api/orders 201": 360,
+    "GET /api/riders/:id/offers 200": 30919,
+    "POST /api/payments/webhook 200": 300,
+    "POST /api/orders/:id/status 200": 900,
+    "POST /api/riders/:id/offers/:id/accept 200": 607,
+    "POST /api/riders/:id/offers/:id/accept 404": 623,
+    "POST /api/riders/:id/offers/:id/decline 200": 18,
+    "GET /api/orders/:id 200": 300,
+    "GET /api/ops/integrity 200": 1,
+    "GET /api/ops/metrics 200": 1
+  },
+  "server_totals": {
+    "orders": 300,
+    "assigned": 300,
+    "offers": 334,
+    "accepted": 300,
+    "expired": 16,
+    "declined": 18
+  }
+}

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tomato Live Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --bg:#fafaf9; --panel:#ffffff; --text:#1c1917; --muted:#78716c; --line:#e7e5e4; --accent:#dc2626; --ok:#16a34a; --warn:#d97706; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0c0a09; --panel:#1c1917; --text:#f5f5f4; --muted:#a8a29e; --line:#292524; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--text); display:grid; grid-template-columns: 320px 1fr; height:100vh; }
+  aside { background:var(--panel); border-right:1px solid var(--line); padding:16px; overflow:auto; }
+  h1 { font-size:18px; margin:0 0 4px; } h1 span { color:var(--accent); }
+  .muted { color:var(--muted); font-size:12px; }
+  #map { height:100vh; }
+  form { display:grid; gap:8px; margin:16px 0; }
+  input, button { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--text); }
+  button { background:var(--accent); color:#fff; border:0; cursor:pointer; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:16px 0; }
+  .stat { border:1px solid var(--line); border-radius:10px; padding:8px 10px; } .stat b { display:block; font-size:20px; }
+  #log { font:12px ui-monospace, Menlo, monospace; display:grid; gap:4px; }
+  #log div { border-bottom:1px solid var(--line); padding:3px 0; word-break:break-all; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin:0 4px 0 10px; vertical-align:middle; }
+  .eta { font-size:32px; font-weight:700; margin:12px 0 0; }
+  @media (max-width: 700px) { body { grid-template-columns:1fr; grid-template-rows:auto 60vh; height:auto; } #map { height:60vh; } aside { border-right:0; } }
+</style>
+</head>
+<body>
+<aside>
+  <h1><span>●</span> Tomato live</h1>
+  <div class="muted" id="mode">Ops map: every online rider, refreshed every 2 s from Redis GEO.</div>
+  <form id="login">
+    <input id="email" type="email" placeholder="admin email" value="admin@tomato.dev" autocomplete="username">
+    <input id="password" type="password" placeholder="password" autocomplete="current-password">
+    <button>Open live map</button>
+    <div class="muted">Or open <code>/?order=&lt;id&gt;&amp;token=&lt;customer jwt&gt;</code> to track one order. API docs: <a href="/docs">/docs</a></div>
+  </form>
+  <div class="stats" id="stats" hidden>
+    <div class="stat"><span class="muted">online riders</span><b id="sOnline">0</b></div>
+    <div class="stat"><span class="muted">carrying orders</span><b id="sBusy">0</b></div>
+    <div class="stat"><span class="muted">open orders</span><b id="sOpen">0</b></div>
+    <div class="stat"><span class="muted">waiting for rider</span><b id="sWaiting">0</b></div>
+  </div>
+  <div class="legend muted" id="legend" hidden><i style="background:var(--ok)"></i>idle<i style="background:var(--warn)"></i>carrying<i style="background:var(--accent)"></i>full<i style="background:#2563eb;border-radius:2px"></i>waiting pickup</div>
+  <div id="track" hidden><div class="muted" id="tStatus"></div><div class="eta" id="tEta">–</div><div class="muted" id="tDetail"></div></div>
+  <h3 class="muted">Events</h3>
+  <div id="log"></div>
+</aside>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const map = L.map('map').setView([12.9716, 77.5946], 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+const log = (msg) => { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString() + ' ' + msg; $('log').prepend(d); while ($('log').children.length > 60) $('log').lastChild.remove(); };
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+function opsMode(token) {
+  $('login').hidden = true; $('stats').hidden = false; $('legend').hidden = false;
+  const riders = new Map(); const pickups = L.layerGroup().addTo(map); let fitted = false;
+  const es = new EventSource('/api/ops/live?access_token=' + encodeURIComponent(token));
+  es.addEventListener('riders', (e) => {
+    const d = JSON.parse(e.data); const seen = new Set();
+    for (const r of d.riders) {
+      seen.add(r.id);
+      const color = r.load === 0 ? css('--ok') : r.load >= r.capacity ? css('--accent') : css('--warn');
+      let m = riders.get(r.id);
+      if (!m) { m = L.circleMarker([r.lat, r.lng], { radius: 6, weight: 1 }).addTo(map); riders.set(r.id, m); }
+      m.setLatLng([r.lat, r.lng]).setStyle({ color, fillColor: color, fillOpacity: 0.85 }).bindTooltip(`rider ${r.id.slice(0, 8)} · ${r.load}/${r.capacity}`);
+    }
+    for (const [id, m] of riders) if (!seen.has(id)) { map.removeLayer(m); riders.delete(id); }
+    pickups.clearLayers();
+    const waiting = d.orders.filter((o) => o.status === 'READY' && !o.rider_id);
+    for (const o of waiting) L.rectangle([[o.pickup_lat - 0.0004, o.pickup_lng - 0.0004], [o.pickup_lat + 0.0004, o.pickup_lng + 0.0004]], { color: '#2563eb', weight: 1, fillOpacity: 0.7 }).bindTooltip('order ' + o.id.slice(0, 8)).addTo(pickups);
+    $('sOnline').textContent = d.riders.length; $('sBusy').textContent = d.riders.filter((r) => r.load > 0).length;
+    $('sOpen').textContent = d.orders.length; $('sWaiting').textContent = waiting.length;
+    if (!fitted && d.riders.length) { map.fitBounds(d.riders.map((r) => [r.lat, r.lng]), { padding: [30, 30] }); fitted = true; }
+  });
+  es.addEventListener('order', (e) => { const d = JSON.parse(e.data); log(`${d.order_id.slice(0, 8)} ${d.type === 'RIDER_ASSIGNED' ? 'assigned → ' + d.rider_id.slice(0, 8) : d.status}`); });
+  es.addEventListener('riders_offline', (e) => log(`${JSON.parse(e.data).rider_ids.length} rider(s) went offline`));
+  es.onerror = () => log('stream interrupted, reconnecting…');
+}
+
+function trackMode(orderId, token) {
+  $('login').hidden = true; $('track').hidden = false; $('mode').textContent = 'Tracking order ' + orderId.slice(0, 8);
+  let rider = null; const icon = (c) => ({ radius: 9, color: c, fillColor: c, fillOpacity: 0.9 });
+  const showEta = (eta, status) => {
+    $('tStatus').textContent = status.replace('_', ' ');
+    if (!eta) { $('tEta').textContent = status === 'DELIVERED' ? 'Delivered' : '–'; return; }
+    $('tEta').textContent = eta.minutes + ' min';
+    $('tDetail').textContent = `${eta.stage.replace(/_/g, ' ')} · arrives ${new Date(eta.at).toLocaleTimeString()}${eta.late_by_seconds > 60 ? ' · running ' + Math.round(eta.late_by_seconds / 60) + ' min late' : ''}`;
+  };
+  const es = new EventSource(`/api/orders/${orderId}/track?access_token=${encodeURIComponent(token)}`);
+  es.addEventListener('snapshot', (e) => {
+    const s = JSON.parse(e.data);
+    L.circleMarker([s.pickup.lat, s.pickup.lng], icon('#2563eb')).bindTooltip('restaurant').addTo(map);
+    L.circleMarker([s.dropoff.lat, s.dropoff.lng], icon(css('--ok'))).bindTooltip('you').addTo(map);
+    map.fitBounds([[s.pickup.lat, s.pickup.lng], [s.dropoff.lat, s.dropoff.lng]], { padding: [60, 60] });
+    if (s.rider?.lat) rider = L.circleMarker([s.rider.lat, s.rider.lng], icon(css('--accent'))).addTo(map);
+    showEta(s.eta, s.status); log('connected: ' + s.status);
+  });
+  es.addEventListener('location', (e) => {
+    const d = JSON.parse(e.data);
+    if (!rider) rider = L.circleMarker([d.lat, d.lng], icon(css('--accent'))).addTo(map); else rider.setLatLng([d.lat, d.lng]);
+    showEta(d.eta, d.status);
+  });
+  es.addEventListener('eta', (e) => { const d = JSON.parse(e.data); showEta(d.eta, d.status); });
+  for (const ev of ['status', 'assigned', 'dispatch']) es.addEventListener(ev, (e) => { const d = JSON.parse(e.data); log(ev + ': ' + (d.status || d.state || '')); if (d.status) $('tStatus').textContent = d.status; });
+  es.addEventListener('end', (e) => { showEta(null, JSON.parse(e.data).status); es.close(); log('stream closed'); });
+}
+
+const q = new URLSearchParams(location.search);
+if (q.get('order') && q.get('token')) trackMode(q.get('order'), q.get('token'));
+else if (q.get('token')) opsMode(q.get('token'));
+$('login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: $('email').value, password: $('password').value }) });
+  const b = await r.json();
+  if (!r.ok) return log(b.error?.message || 'login failed');
+  if (b.user.role !== 'admin') return log('the live map needs an admin account');
+  opsMode(b.token);
+});
+</script>
+</body>
+</html>

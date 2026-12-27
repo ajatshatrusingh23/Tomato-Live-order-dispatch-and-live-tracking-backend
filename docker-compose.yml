@@ -1,0 +1,44 @@
+# Local stack. `docker compose up -d db redis` for development (app runs with `npm run dev`),
+# or `docker compose up --build` to run everything in containers.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tomato
+      POSTGRES_PASSWORD: tomato
+      POSTGRES_DB: tomato
+    ports: ["5435:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tomato"]
+      interval: 2s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    # BullMQ needs noeviction: an evicted job key is a lost dispatch.
+    command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    ports: ["6380:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 20
+
+  app:
+    build: .
+    profiles: ["full"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://tomato:tomato@db:5432/tomato
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: local-dev-secret-change-me
+      PAYMENT_WEBHOOK_SECRET: whsec_aiopen_r2_test
+      EVAL_ENABLED: "true"
+      ADMIN_EMAIL: admin@tomato.dev
+      ADMIN_PASSWORD: admin12345
+    ports: ["3000:3000"]
+
+volumes:
+  pgdata:
